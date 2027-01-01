@@ -20,9 +20,9 @@ h1{font-size:clamp(.99rem,4.4vw,1.3rem);font-weight:680;line-height:1.15;letter-
 .sync{display:flex;align-items:center;gap:5px;font-size:.75rem;color:var(--muted);white-space:nowrap;cursor:pointer}
 #lock{accent-color:var(--accent);width:15px;height:15px;margin:0;cursor:pointer}
 .channels{display:grid;gap:12px}
-.channel{display:grid;grid-template-columns:16px minmax(36px,1fr) minmax(92px,10ch) auto;gap:8px;align-items:center;min-height:40px}
+.channel{display:grid;grid-template-columns:16px minmax(36px,1fr) 72px auto;gap:8px;align-items:center;min-height:40px}
 .channel-name{font-weight:750;font-size:.95rem;color:var(--text)}
-.frequency{width:100%;min-width:0;font:650 clamp(.9rem,3.8vw,1.06rem) ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums;text-align:right;color:var(--text);background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 1px;appearance:textfield}
+.frequency{width:100%;min-width:0;font:600 .78rem ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums;text-align:right;color:var(--text);background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 1px;appearance:textfield}
 .frequency:focus{border-bottom-color:var(--accent)}
 .frequency::-webkit-inner-spin-button,.frequency::-webkit-outer-spin-button{appearance:none;margin:0}
 .unit{font-size:.77rem;color:var(--muted)}
@@ -39,11 +39,11 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-
 #error:empty{display:none}
 @media(min-width:540px){
  main{padding-top:22px}
- .channel{grid-template-columns:22px 1fr 126px auto;gap:12px}
+ .channel{grid-template-columns:22px 1fr 80px auto;gap:12px}
  .channels{gap:16px}
 }
 @media(max-width:325px){
- .header{gap:5px}.channel{grid-template-columns:12px minmax(32px,1fr) 90px auto;gap:5px}
+ .header{gap:5px}.channel{grid-template-columns:12px minmax(32px,1fr) 68px auto;gap:5px}
  .play-row{gap:8px}#play{min-width:86px;padding:8px}.volume{gap:4px}
 }
 </style>
@@ -51,20 +51,20 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-
 <body>
 <main>
 <header class="header">
- <div class="heading"><h1>Generador de frecuencias</h1><p class="version">v1.0.1</p></div>
+ <div class="heading"><h1>Generador de frecuencias</h1><p class="version">v1.0.2</p></div>
  <label class="sync" title="Bloquear ambas frecuencias"><input id="lock" type="checkbox" checked aria-label="Bloquear las frecuencias izquierda y derecha"><span>L = R</span></label>
 </header>
 <div class="channels">
  <div class="channel">
   <span class="channel-name" aria-hidden="true">L</span>
   <input id="slider-left" type="range" min="0" max="10000" step="1" aria-label="Frecuencia izquierda">
-  <input id="freq-left" class="frequency" type="number" inputmode="decimal" min="1" max="20000" step="0.001" value="440" aria-label="Frecuencia izquierda en hercios">
+  <input id="freq-left" class="frequency" type="number" inputmode="decimal" min="100" max="10000" step="0.001" value="440" aria-label="Frecuencia izquierda en hercios">
   <span class="unit">Hz</span>
  </div>
  <div class="channel">
   <span class="channel-name" aria-hidden="true">R</span>
   <input id="slider-right" type="range" min="0" max="10000" step="1" aria-label="Frecuencia derecha">
-  <input id="freq-right" class="frequency" type="number" inputmode="decimal" min="1" max="20000" step="0.001" value="440" aria-label="Frecuencia derecha en hercios">
+  <input id="freq-right" class="frequency" type="number" inputmode="decimal" min="100" max="10000" step="0.001" value="440" aria-label="Frecuencia derecha en hercios">
   <span class="unit">Hz</span>
  </div>
 </div>
@@ -80,7 +80,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-
  const $=id=>document.getElementById(id);
  const ids=['left','right'],hz={left:440,right:440};
  const controls=Object.fromEntries(ids.map(id=>[id,{freq:$('freq-'+id),slider:$('slider-'+id)}]));
- const play=$('play'), volume=$('volume'), lo=1, hi=20000, span=Math.log(hi/lo);
+ const play=$('play'), volume=$('volume'), lo=100, hi=10000, span=Math.log(hi/lo);
  let linked=true,audio=null,graph=null,playing=false,busy=false;
  const logPosition=f=>Math.log(f/lo)/span;
  const clamp=f=>Math.min(hi,Math.max(lo,f));
