@@ -19,6 +19,9 @@ h1{font-size:clamp(.99rem,4.4vw,1.3rem);font-weight:680;line-height:1.15;letter-
 .version{margin:3px 0 0;color:var(--muted);font:500 .7rem ui-monospace,SFMono-Regular,Consolas,monospace}
 .sync{display:flex;align-items:center;gap:5px;font-size:.75rem;color:var(--muted);white-space:nowrap;cursor:pointer}
 #lock{accent-color:var(--accent);width:15px;height:15px;margin:0;cursor:pointer}
+.phase-row{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin:-5px 0 8px;color:var(--muted);font-size:.75rem}
+.phase-row label{display:flex;align-items:center;gap:4px;cursor:pointer}
+.phase-row input{accent-color:var(--accent);width:15px;height:15px;margin:0;cursor:pointer}
 .channels{display:grid;gap:12px}
 .channel{display:grid;grid-template-columns:16px minmax(36px,1fr) 72px auto;gap:8px;align-items:center;min-height:40px}
 .channel-name{font-weight:750;font-size:.95rem;color:var(--text)}
@@ -51,9 +54,14 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-
 <body>
 <main>
 <header class="header">
- <div class="heading"><h1>Generador de frecuencias</h1><p class="version">v1.0.2</p></div>
+ <div class="heading"><h1>Generador de frecuencias</h1><p class="version">v1.0.3</p></div>
  <label class="sync" title="Bloquear ambas frecuencias"><input id="lock" type="checkbox" checked aria-label="Bloquear las frecuencias izquierda y derecha"><span>L = R</span></label>
 </header>
+<div class="phase-row" role="group" aria-label="Inversión de fase">
+ <span title="Invierte la polaridad del tono; no cancela un acúfeno interno">Fase 180°</span>
+ <label><input id="phase-left" type="checkbox" aria-label="Invertir fase del canal izquierdo 180 grados">L</label>
+ <label><input id="phase-right" type="checkbox" aria-label="Invertir fase del canal derecho 180 grados">R</label>
+</div>
 <div class="channels">
  <div class="channel">
   <span class="channel-name" aria-hidden="true">L</span>
@@ -78,8 +86,8 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-
 (() => {
  'use strict';
  const $=id=>document.getElementById(id);
- const ids=['left','right'],hz={left:440,right:440};
- const controls=Object.fromEntries(ids.map(id=>[id,{freq:$('freq-'+id),slider:$('slider-'+id)}]));
+ const ids=['left','right'],hz={left:440,right:440},inverted={left:false,right:false};
+ const controls=Object.fromEntries(ids.map(id=>[id,{freq:$('freq-'+id),slider:$('slider-'+id),phase:$('phase-'+id)}]));
  const play=$('play'), volume=$('volume'), lo=100, hi=10000, span=Math.log(hi/lo);
  let linked=true,audio=null,graph=null,playing=false,busy=false;
  const logPosition=f=>Math.log(f/lo)/span;
@@ -119,6 +127,12 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-
   const value=controls[id].freq.valueAsNumber;
   applyFrequency(id,Number.isFinite(value)?value:hz[id]);
  }
+ function updatePhase(id){
+  inverted[id]=controls[id].phase.checked;
+  // Sign inversion is a 180° phase inversion of this channel's sine.
+  // Fade through zero when toggling, rather than producing abrupt clicks.
+  if(graph&&playing)setParam(graph.polarities[id].gain,inverted[id]?-1:1,.015);
+ }
  function updateVolume(){
   $('volText').value=volume.value+' %';
   if(graph&&playing)setParam(graph.master.gain,amplitude());
@@ -130,12 +144,12 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-
  function disconnect(g){
   if(!g)return;
   for(const voice of Object.values(g.voices))try{voice.disconnect();}catch{}
-  for(const node of [g.merger,g.master])if(node)try{node.disconnect();}catch{}
+  for(const node of [...Object.values(g.polarities),g.merger,g.master])if(node)try{node.disconnect();}catch{}
  }
  async function start(){
   if(busy||playing)return;
   busy=true;play.disabled=true;$('error').textContent='';
-  let g={voices:{},merger:null,master:null};
+  let g={voices:{},polarities:{},merger:null,master:null};
   try{
    const AudioContext=window.AudioContext||window.webkitAudioContext;
    if(!AudioContext)throw new Error('Tu navegador no admite Web Audio.');
@@ -151,7 +165,9 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-
    ids.forEach((id,channel)=>{
     const voice=audio.createOscillator();g.voices[id]=voice;
     voice.type='sine';voice.frequency.setValueAtTime(hz[id],t);
-    voice.connect(g.merger,0,channel);voice.start(t);
+    const polarity=audio.createGain();g.polarities[id]=polarity;
+    polarity.gain.setValueAtTime(inverted[id]?-1:1,audio.currentTime);
+    voice.connect(polarity);polarity.connect(g.merger,0,channel);voice.start(t);
    });
    graph=g;playing=true;setParam(g.master.gain,amplitude(),.015,t);updateStatus();
   }catch(e){
@@ -179,6 +195,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-
   c.freq.addEventListener('blur',()=>commitField(id));
   c.freq.addEventListener('keydown',e=>{if(e.key==='Enter'){commitField(id);c.freq.blur();}});
   c.slider.addEventListener('input',()=>applyFrequency(id,lo*Math.exp(Number(c.slider.value)/10000*span),'slider'));
+  c.phase.addEventListener('change',()=>updatePhase(id));
  });
  $('lock').addEventListener('change',toggleLock);volume.addEventListener('input',updateVolume);
  play.addEventListener('click',toggle);
